@@ -7,7 +7,7 @@ Part 1 (this build):
 - **Security questions:** answered during setup. Each answer can raise the risk level (low, medium, high) and names the department that checks it. Governance and Compliance can set the risk level after review.
 - **Requests:** open new, change details, cancel, reinstate. Each gets a document number like 20261225-001 and keeps a copy of the profile as sent.
 - **Department reviews:** Accounting and Finance, HR, Delivery, Operation, Customer Experience, IT Operation, Application Support and Governance and Compliance review at the same time, each with its own checklist. Then the project staff, the BD manager and the Managing Director approve in turn. Anyone involved can comment. Approve or send back needs the authenticator; the person who sent the request cannot review it.
-- **Start:** once approved, Implementation (or sales admin) confirms the actual start date. The BD contract is marked accepted and eGRC gets the project with its security answers and risk level (event `projects.project.commenced`).
+- **Start:** once approved, Implementation (or sales admin) confirms the actual start date. The BD contract is marked accepted and, when the security answers say staff will handle personal data, eGRC adds a draft processing activity to its data inventory (event `projects.project.commenced`, eGRC PR #22).
 - **Printout:** the form's layout with each approver's name and date in place of signatures.
 - **Settings (admin):** each department's reviewer (normally the head) and backup, its checklist and when it reviews; the security questions.
 
