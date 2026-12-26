@@ -37,7 +37,9 @@ type Tab = typeof TABS[number];
 
 const root = document.getElementById('app')!;
 let me: Whoami;
-let tab: Tab = (TABS as readonly string[]).includes(location.hash.slice(1)) ? location.hash.slice(1) as Tab : 'dashboard';
+/** The page in the address: Self/Team in the menu opens the overview, shown as #team (old #dashboard links still work). */
+const hashKey = () => { const k = location.hash.slice(1); return k === 'team' ? 'dashboard' : k; };
+let tab: Tab = (TABS as readonly string[]).includes(hashKey()) ? hashKey() as Tab : 'dashboard';
 let depts: Dept[] = [], questions: Question[] = [], projects: Project[] = [], reqs: Req[] = [], reviews: Review[] = [], comments: Comment[] = [];
 let people: Person[] = [], units: Unit[] = [], contracts: Contract[] = [];
 let open: Project | null = null;
@@ -61,7 +63,7 @@ const lastReq = (p: Project) => reqs.filter((r) => r.project_id === p.id).sort((
 const pPill = (s: string) => h('span', { class: `pill ${s === 'commenced' ? 'grn' : s === 'approved' ? 'grn' : s === 'in_review' ? 'amb' : s === 'cancelled' ? 'red' : ''}` }, tx(('ps_' + s) as TKey));
 const rPill = (s: string) => h('span', { class: `pill ${s === 'approved' ? 'grn' : s === 'in_review' || s === 'pending' ? 'amb' : s === 'sent_back' ? 'red' : ''}` }, tx(('rs_' + s) as TKey));
 const riskPill = (r: string | null) => (r ? h('span', { class: `pill ${r === 'high' ? 'red' : r === 'medium' ? 'amb' : 'grn'}` }, `${tx('risk')}: ${tx(('risk_' + r) as TKey)}`) : null);
-const goTab = (k: Tab) => { tab = k; open = null; history.replaceState(null, '', '#' + k); render(); };
+const goTab = (k: Tab) => { tab = k; open = null; history.replaceState(null, '', '#' + (k === 'dashboard' ? 'team' : k)); render(); };
 
 // What waits for me: reviews whose turn it is, requests sent back to me, approved projects to start.
 const myReviews = () => reviews.filter((v) => v.mine && v.open_now);
