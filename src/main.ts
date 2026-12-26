@@ -63,7 +63,7 @@ const lastReq = (p: Project) => reqs.filter((r) => r.project_id === p.id).sort((
 const pPill = (s: string) => h('span', { class: `pill ${s === 'commenced' ? 'grn' : s === 'approved' ? 'grn' : s === 'in_review' ? 'amb' : s === 'cancelled' ? 'red' : ''}` }, tx(('ps_' + s) as TKey));
 const rPill = (s: string) => h('span', { class: `pill ${s === 'approved' ? 'grn' : s === 'in_review' || s === 'pending' ? 'amb' : s === 'sent_back' ? 'red' : ''}` }, tx(('rs_' + s) as TKey));
 const riskPill = (r: string | null) => (r ? h('span', { class: `pill ${r === 'high' ? 'red' : r === 'medium' ? 'amb' : 'grn'}` }, `${tx('risk')}: ${tx(('risk_' + r) as TKey)}`) : null);
-const goTab = (k: Tab) => { tab = k; open = null; history.replaceState(null, '', '#' + (k === 'dashboard' ? 'team' : k)); render(); };
+const goTab = (k: Tab) => { tab = k; open = null; history.replaceState(null, '', '#' + k); render(); };
 
 // What waits for me: reviews whose turn it is, requests sent back to me, approved projects to start.
 const myReviews = () => reviews.filter((v) => v.mine && v.open_now);
