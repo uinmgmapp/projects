@@ -1,7 +1,7 @@
 import './shared/fonts';
 import './shared/styles.css';
 import './app.css';
-import { sb, whoami, errText, type Whoami } from './shared/supabase';
+import { sb, whoami, errText, type Whoami, can } from './shared/supabase';
 import { requireSession, signOut, notice, ensureMfa } from './shared/auth';
 import { h, mount, toast, fmtDate, fmtDateTime } from './shared/ui';
 import { t, lang } from './shared/i18n';
@@ -46,9 +46,11 @@ let open: Project | null = null;
 let fStatus = 'active', fq = '';
 
 const role = () => (me.access.admin ? 'admin' : me.access.projects ?? '');
-const canPrep = () => ['admin', 'salesadmin'].includes(role());
-const isAdmin = () => role() === 'admin';
-const canStart = () => canPrep() || ['implementation', 'head'].includes(me.access.bizdev ?? '');
+// what the person may do here (Admin > Users Management > Roles & rights)
+const may = (r: string) => can(me, 'projects', r);
+const canPrep = () => may('project.edit');
+const isAdmin = () => may('settings');
+const canStart = () => may('commence') || ['implementation', 'head'].includes(me.access.bizdev ?? '');
 const myId = () => me.employee!.id;
 const myDepts = () => depts.filter((d) => d.reviewer_id === myId() || d.backup_id === myId());
 const opt = (v: string, label: string, sel = false) => h('option', { value: v, selected: sel || undefined }, label);
@@ -67,7 +69,7 @@ const goTab = (k: Tab) => { tab = k; open = null; history.replaceState(null, '',
 
 // What waits for me: reviews whose turn it is, requests sent back to me, approved projects to start.
 const myReviews = () => reviews.filter((v) => v.mine && v.open_now);
-const sentBack = () => (canPrep() ? reqs.filter((r) => r.status === 'sent_back') : []);
+const sentBack = () => (may('request.manage') ? reqs.filter((r) => r.status === 'sent_back') : []);
 const toStart = () => (canStart() ? projects.filter((p) => p.status === 'approved') : []);
 const workCount = () => myReviews().length + sentBack().length + toStart().length;
 
@@ -199,8 +201,9 @@ function projectView(p: Project) {
   const busy = rs.some((r) => r.status === 'in_review');
   const answered = questions.filter((q) => q.active && q.kind === 'yesno').every((q) => ['yes', 'no'].includes(p.security?.[q.key]?.a ?? ''));
   const acts: Node[] = [h('button', { class: 'btn', onclick: () => { open = null; history.replaceState(null, '', '#projects'); render(); } }, '← ' + tx('projects'))];
-  if (canPrep() && !busy && p.status !== 'cancelled') acts.push(h('button', { class: 'btn', onclick: () => editProject(p) }, t('edit')), h('button', { class: 'btn', onclick: () => securitySheet(p) }, tx('securityQs')));
-  if (canPrep() && !busy) {
+  if (canPrep() && !busy && p.status !== 'cancelled') acts.push(h('button', { class: 'btn', onclick: () => editProject(p) }, t('edit')));
+  if (may('security.edit') && !busy && p.status !== 'cancelled') acts.push(h('button', { class: 'btn', onclick: () => securitySheet(p) }, tx('securityQs')));
+  if (may('request.submit') && !busy) {
     if (p.status === 'draft' && !rs.some((r) => r.status === 'sent_back')) acts.push(h('button', { class: 'btn p', onclick: () => submitSheet(p, 'open', answered) }, tx('sendOpen')));
     if (['approved', 'commenced'].includes(p.status)) acts.push(h('button', { class: 'btn', onclick: () => submitSheet(p, 'change', answered) }, tx('sendChange')), h('button', { class: 'btn d', onclick: () => submitSheet(p, 'cancel', true) }, tx('sendCancel')));
     if (p.status === 'cancelled') acts.push(h('button', { class: 'btn', onclick: () => submitSheet(p, 'reinstate', answered) }, tx('sendReinstate')));
@@ -212,7 +215,7 @@ function projectView(p: Project) {
     p.status === 'approved' ? h('div', { class: 'banner info' }, tx('approvedBanner')) : null,
     card(tx('profile'), [h('div', { class: 'row' }, pPill(p.status), riskPill(p.risk_level), p.contract_ref ? h('span', { class: 'xs mut' }, `${tx('contract')} ${p.contract_ref}`) : null,
       p.commenced_on ? h('span', { class: 'xs mut' }, `${tx('startedOn')} ${d(p.commenced_on)}${p.commenced_by_name ? ' · ' + p.commenced_by_name : ''}`) : null), dl(profileRows(p))] as Node[]),
-    card(tx('securityQs'), securityList(p), { acts: myDepts().some((x) => x.key === 'gov_comp') || isAdmin() ? [h('button', { class: 'btn sm', onclick: () => riskSheet(p) }, tx('setRisk'))] : [] }),
+    card(tx('securityQs'), securityList(p), { acts: myDepts().some((x) => x.key === 'gov_comp') || may('risk.set') ? [h('button', { class: 'btn sm', onclick: () => riskSheet(p) }, tx('setRisk'))] : [] }),
     cur ? requestCard(p, cur) : null,
     rs.length > 1 ? card(tx('history'), h('ul', { class: 'list' }, rs.filter((r) => r !== cur).map((r) => h('li', null,
       h('div', { class: 'grow' }, h('div', null, h('b', null, r.doc_no), ` · ${tx(('rk_' + r.kind) as TKey)}`), h('div', { class: 'xs mut' }, [r.note, fmtDateTime(r.submitted_at, lang)].filter(Boolean).join(' · '))),
@@ -249,8 +252,8 @@ function requestCard(p: Project, r: Req) {
     cs.length ? h('ul', { class: 'list' }, cs.map((c) => h('li', null, h('div', { class: 'grow' },
       h('div', { class: 'pre' }, c.body), h('div', { class: 'xs mut' }, [c.created_by_name, c.dept_name, fmtDateTime(c.created_at, lang)].filter(Boolean).join(' · ')))))) : null,
     h('div', { class: 'row' }, h('button', { class: 'btn sm', onclick: () => commentSheet(r) }, '+ ' + tx('addComment')),
-      canPrep() && r.status === 'sent_back' ? h('button', { class: 'btn sm p', onclick: () => resubmitSheet(r) }, tx('sendAgain')) : null,
-      canPrep() && ['in_review', 'sent_back'].includes(r.status) ? h('button', { class: 'btn sm ghost', onclick: () => withdrawSheet(r) }, tx('withdraw')) : null),
+      may('request.manage') && r.status === 'sent_back' ? h('button', { class: 'btn sm p', onclick: () => resubmitSheet(r) }, tx('sendAgain')) : null,
+      may('request.manage') && ['in_review', 'sent_back'].includes(r.status) ? h('button', { class: 'btn sm ghost', onclick: () => withdrawSheet(r) }, tx('withdraw')) : null),
   ] as Node[]);
 }
 function reviewerText(key: string) {
